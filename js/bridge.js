@@ -463,11 +463,29 @@ function buildCeiling(materials) {
   scene.add(canister);
 }
 
+function fittedGameFov(width, height) {
+  const aspect = Math.max(0.35, width / Math.max(1, height));
+  const horizontal = THREE.MathUtils.degToRad(aspect >= 1.05 ? 94 : 78);
+  const vertical = 2 * Math.atan(Math.tan(horizontal / 2) / aspect);
+  return Math.max(46, Math.min(80, THREE.MathUtils.radToDeg(vertical)));
+}
+
+function resizeGame() {
+  if (!renderer || !camera) return;
+  const app = document.getElementById("app");
+  const width = Math.max(320, app ? app.clientWidth : window.innerWidth);
+  const height = Math.max(240, app ? app.clientHeight : window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(width, height, false);
+  camera.aspect = width / height;
+  camera.fov = fittedGameFov(width, height);
+  camera.updateProjectionMatrix();
+}
+
 function setupScene() {
   const canvas = document.getElementById("view");
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   if (THREE.SRGBColorSpace) renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -485,6 +503,7 @@ function setupScene() {
   rig.add(camera);
   rig.position.set(player.x, 0, player.z);
   scene.add(rig);
+  resizeGame();
 
   const hemi = new THREE.HemisphereLight(0xf4f8ff, 0x6d6248, 1.15);
   scene.add(hemi);
@@ -667,10 +686,10 @@ function setupScene() {
 
   raycaster = new THREE.Raycaster();
   window.addEventListener("resize", () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    resizeGame();
+    requestAnimationFrame(resizeGame);
   });
+  window.addEventListener("orientationchange", () => setTimeout(resizeGame, 80));
 }
 
 function renderCard(id) {
@@ -691,6 +710,22 @@ function renderCard(id) {
   title.textContent = item.title;
   const body = document.createElement("p");
   body.textContent = item.body;
+  const techData = (window.PUENTE_TECH || {})[id] || [];
+  const tech = document.createElement("section");
+  tech.className = "tech";
+  if (techData.length) {
+    const techTitle = document.createElement("h4");
+    techTitle.textContent = "Ficha técnica";
+    const list = document.createElement("dl");
+    techData.forEach(([term, definition]) => {
+      const dt = document.createElement("dt");
+      dt.textContent = term;
+      const dd = document.createElement("dd");
+      dd.textContent = definition;
+      list.append(dt, dd);
+    });
+    tech.append(techTitle, list);
+  }
   const say = document.createElement("p");
   say.className = "say";
   const label = document.createElement("span");
@@ -723,7 +758,7 @@ function renderCard(id) {
   hear.textContent = "Escuchar";
   hear.addEventListener("click", () => window.puenteVoz.explicar(item));
   actions.append(prev, next, hear, close);
-  card.append(kicker, title, body, say, actions);
+  card.append(kicker, title, body, tech, say, actions);
   window.puenteVoz.explicar(item);
   document.querySelectorAll(".equipo").forEach((button) => {
     button.classList.toggle("active", button.dataset.id === id);

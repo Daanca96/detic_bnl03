@@ -75,7 +75,11 @@
     },
     explicar(item) {
       if (!item) return;
-      this.decir(item.title + ". " + item.body + " " + item.say);
+      const tech = (window.PUENTE_TECH || {})[item.id] || [];
+      const detalle = tech.length
+        ? " Datos técnicos. " + tech.map(([term, definition]) => term + ": " + definition).join(" ")
+        : "";
+      this.decir(item.title + ". " + item.body + detalle + " " + item.say);
     },
     callar() {
       if (window.speechSynthesis) speechSynthesis.cancel();

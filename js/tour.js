@@ -251,7 +251,9 @@ const state = {
   anim: null,
   dragging: false,
   lastX: 0,
-  lastY: 0
+  lastY: 0,
+  zoom: 1,
+  fov: 72
 };
 
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -277,6 +279,27 @@ function anglesFor(u, v) {
   aimCamera.lookAt(dirFromUV(u, v));
   const euler = new THREE.Euler().setFromQuaternion(aimCamera.quaternion, "YXZ");
   return { yaw: euler.y, pitch: euler.x };
+}
+
+function fittedFov(width, height) {
+  const THREE = AFRAME.THREE;
+  const aspect = Math.max(0.35, width / Math.max(1, height));
+  const horizontal = THREE.MathUtils.degToRad(aspect >= 1.05 ? 94 : 78);
+  const vertical = 2 * Math.atan(Math.tan(horizontal / 2) / aspect);
+  return Math.max(46, Math.min(82, THREE.MathUtils.radToDeg(vertical)));
+}
+
+function applyCameraFov() {
+  const scene = document.querySelector("a-scene");
+  const rect = scene ? scene.getBoundingClientRect() : { width: window.innerWidth, height: window.innerHeight };
+  const cameraEl = document.getElementById("cam");
+  if (!cameraEl || !rect.width || !rect.height) return;
+  const next = Math.max(34, Math.min(88, fittedFov(rect.width, rect.height) * state.zoom));
+  state.fov = next;
+  const current = Number(cameraEl.getAttribute("camera").fov);
+  if (!current || Math.abs(current - next) > 0.05) {
+    cameraEl.setAttribute("camera", "fov", next.toFixed(2));
+  }
 }
 
 function lookControls() {
@@ -379,6 +402,23 @@ function renderCard(item) {
   const body = document.createElement("p");
   body.textContent = item.body;
 
+  const techData = (window.PUENTE_TECH || {})[item.id] || [];
+  const tech = document.createElement("section");
+  tech.className = "tech";
+  if (techData.length) {
+    const techTitle = document.createElement("h4");
+    techTitle.textContent = "Ficha técnica";
+    const list = document.createElement("dl");
+    techData.forEach(([term, definition]) => {
+      const dt = document.createElement("dt");
+      dt.textContent = term;
+      const dd = document.createElement("dd");
+      dd.textContent = definition;
+      list.append(dt, dd);
+    });
+    tech.append(techTitle, list);
+  }
+
   const say = document.createElement("p");
   say.className = "say";
   const sayLabel = document.createElement("span");
@@ -413,7 +453,7 @@ function renderCard(item) {
   hear.addEventListener("click", () => window.puenteVoz.explicar(item));
   actions.append(prev, next, hear, close);
 
-  card.append(kicker, title, body, say, actions);
+  card.append(kicker, title, body, tech, say, actions);
   window.puenteVoz.explicar(item);
   document.getElementById("app").classList.add("has-card");
   document.querySelectorAll(".equipo").forEach((button) => {
@@ -481,8 +521,10 @@ function frame(time) {
   const camera = entity && entity.getObject3D("camera");
   if (!camera) return;
   camera.updateMatrixWorld(true);
-  const width = window.innerWidth;
-  const height = window.innerHeight;
+  const canvas = entity.sceneEl && entity.sceneEl.canvas;
+  const rect = canvas ? canvas.getBoundingClientRect() : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+  const width = rect.width || window.innerWidth;
+  const height = rect.height || window.innerHeight;
   const forward = new AFRAME.THREE.Vector3();
   camera.getWorldDirection(forward);
 
@@ -496,13 +538,13 @@ function frame(time) {
       return;
     }
     const projected = point.clone().project(camera);
-    const x = (projected.x * 0.5 + 0.5) * width;
-    const y = (-projected.y * 0.5 + 0.5) * height;
+    const x = rect.left + (projected.x * 0.5 + 0.5) * width;
+    const y = rect.top + (-projected.y * 0.5 + 0.5) * height;
     marker.style.display = "block";
     marker.style.left = x + "px";
     marker.style.top = y + "px";
-    const dx = x / width - 0.5;
-    const dy = y / height - 0.42;
+    const dx = (x - rect.left) / width - 0.5;
+    const dy = (y - rect.top) / height - 0.42;
     marker.classList.toggle("near", dx * dx + dy * dy < 0.006);
   });
 }
@@ -540,11 +582,15 @@ function bindLook() {
 
   canvas.addEventListener("wheel", (event) => {
     event.preventDefault();
-    const camera = document.getElementById("cam");
-    const current = Number(camera.getAttribute("camera").fov);
-    const next = Math.min(95, Math.max(38, current + Math.sign(event.deltaY) * 3));
-    camera.setAttribute("camera", "fov", next);
+    state.zoom = Math.max(0.62, Math.min(1.34, state.zoom + Math.sign(event.deltaY) * 0.08));
+    applyCameraFov();
   }, { passive: false });
+
+  window.addEventListener("resize", () => {
+    applyCameraFov();
+    requestAnimationFrame(applyCameraFov);
+  });
+  window.addEventListener("orientationchange", () => setTimeout(applyCameraFov, 80));
 
   window.addEventListener("keydown", (event) => {
     const tag = document.activeElement && document.activeElement.tagName;
@@ -612,6 +658,7 @@ AFRAME.registerComponent("tour-binder", {
     sky.addEventListener("materialtextureloaded", showReady);
     sky.addEventListener("materialtextureerror", fail);
     this.el.addEventListener("loaded", () => {
+      applyCameraFov();
       bindLook();
       setTimeout(() => {
         if (!document.getElementById("loader").hidden && document.getElementById("sky").getObject3D("mesh")) {
