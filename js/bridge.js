@@ -717,14 +717,21 @@ function renderCard(id) {
   close.className = "ghost";
   close.textContent = "Cerrar";
   close.addEventListener("click", closeCard);
-  actions.append(prev, next, close);
+  const hear = document.createElement("button");
+  hear.type = "button";
+  hear.className = "step";
+  hear.textContent = "Escuchar";
+  hear.addEventListener("click", () => window.puenteVoz.explicar(item));
+  actions.append(prev, next, hear, close);
   card.append(kicker, title, body, say, actions);
+  window.puenteVoz.explicar(item);
   document.querySelectorAll(".equipo").forEach((button) => {
     button.classList.toggle("active", button.dataset.id === id);
   });
 }
 
 function closeCard() {
+  window.puenteVoz.callar();
   activeId = null;
   document.getElementById("card").hidden = true;
   document.getElementById("app").classList.remove("has-card");

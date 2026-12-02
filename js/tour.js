@@ -406,9 +406,15 @@ function renderCard(item) {
   close.className = "ghost";
   close.textContent = "Cerrar";
   close.addEventListener("click", closeCard);
-  actions.append(prev, next, close);
+  const hear = document.createElement("button");
+  hear.type = "button";
+  hear.className = "step";
+  hear.textContent = "Escuchar";
+  hear.addEventListener("click", () => window.puenteVoz.explicar(item));
+  actions.append(prev, next, hear, close);
 
   card.append(kicker, title, body, say, actions);
+  window.puenteVoz.explicar(item);
   document.getElementById("app").classList.add("has-card");
   document.querySelectorAll(".equipo").forEach((button) => {
     button.classList.toggle("active", button.dataset.id === item.id);
@@ -438,6 +444,7 @@ function select(id) {
 }
 
 function closeCard() {
+  window.puenteVoz.callar();
   state.activeId = null;
   document.getElementById("card").hidden = true;
   document.getElementById("app").classList.remove("has-card");
