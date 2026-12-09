@@ -19,12 +19,12 @@
       tour-binder
       loading-screen="enabled: false"
       device-orientation-permission-ui="enabled: false"
-      renderer="antialias: true; colorManagement: true"
+      renderer="antialias: true; colorManagement: true; highRefreshRate: true; precision: high"
       xr-mode-ui="enabled: false">
-      <a-sky id="sky" src="assets/panorama-hd.jpg" radius="500" segments-width="128" segments-height="80"></a-sky>
+      <a-sky id="sky" src="assets/panorama.png" radius="500" segments-width="160" segments-height="96"></a-sky>
       <a-entity
         id="cam"
-        camera="fov: 72; near: 0.1; far: 2000"
+        camera="fov: 68; near: 0.1; far: 2000"
         look-controls="enabled: true; mouseEnabled: false; touchEnabled: false; magicWindowTrackingEnabled: false; pointerLockEnabled: false"
         wasd-controls="enabled: false"
         position="0 0 0"></a-entity>

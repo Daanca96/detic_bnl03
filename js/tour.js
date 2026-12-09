@@ -253,7 +253,7 @@ const state = {
   lastX: 0,
   lastY: 0,
   zoom: 1,
-  fov: 72
+  fov: 68
 };
 
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -284,9 +284,14 @@ function anglesFor(u, v) {
 function fittedFov(width, height) {
   const THREE = AFRAME.THREE;
   const aspect = Math.max(0.35, width / Math.max(1, height));
-  const horizontal = THREE.MathUtils.degToRad(aspect >= 1.05 ? 94 : 78);
+  // En pantallas grandes se reduce un poco el campo visual para conservar nitidez.
+  let horizontalDeg = 88;
+  if (width >= 2200) horizontalDeg = 80;
+  else if (width >= 1600) horizontalDeg = 84;
+  else if (aspect < 1.05) horizontalDeg = 76;
+  const horizontal = THREE.MathUtils.degToRad(horizontalDeg);
   const vertical = 2 * Math.atan(Math.tan(horizontal / 2) / aspect);
-  return Math.max(46, Math.min(82, THREE.MathUtils.radToDeg(vertical)));
+  return Math.max(42, Math.min(76, THREE.MathUtils.radToDeg(vertical)));
 }
 
 function applyCameraFov() {
@@ -575,7 +580,7 @@ function bindLook() {
 
   canvas.addEventListener("wheel", (event) => {
     event.preventDefault();
-    state.zoom = Math.max(0.62, Math.min(1.34, state.zoom + Math.sign(event.deltaY) * 0.08));
+    state.zoom = Math.max(0.7, Math.min(1.28, state.zoom + Math.sign(event.deltaY) * 0.07));
     applyCameraFov();
   }, { passive: false });
 
@@ -627,19 +632,29 @@ function enhancePanoramaTexture() {
   const mesh = sky && sky.getObject3D("mesh");
   const map = mesh && mesh.material && mesh.material.map;
   if (!map || !scene) return;
+  const THREE = AFRAME.THREE;
   const renderer = scene.renderer;
   if (renderer) {
     const rect = scene.getBoundingClientRect();
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const width = rect.width || window.innerWidth;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, width >= 1800 ? 2.25 : 2));
     if (rect.width && rect.height) renderer.setSize(rect.width, rect.height, false);
     map.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
   } else {
     map.anisotropy = 8;
   }
-  map.generateMipmaps = true;
-  map.minFilter = AFRAME.THREE.LinearMipmapLinearFilter;
-  map.magFilter = AFRAME.THREE.LinearFilter;
+  // Sin mipmaps el cielo se ve más nítido en monitores y TV.
+  map.generateMipmaps = false;
+  map.minFilter = THREE.LinearFilter;
+  map.magFilter = THREE.LinearFilter;
+  map.wrapS = THREE.ClampToEdgeWrapping;
+  map.wrapT = THREE.ClampToEdgeWrapping;
+  map.colorSpace = THREE.SRGBColorSpace || map.colorSpace;
   map.needsUpdate = true;
+  if (mesh.material) {
+    mesh.material.flatShading = false;
+    mesh.material.needsUpdate = true;
+  }
 }
 
 let ready = false;
