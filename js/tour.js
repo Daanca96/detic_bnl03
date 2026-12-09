@@ -446,15 +446,9 @@ function renderCard(item) {
   close.className = "ghost";
   close.textContent = "Cerrar";
   close.addEventListener("click", closeCard);
-  const hear = document.createElement("button");
-  hear.type = "button";
-  hear.className = "step";
-  hear.textContent = "Escuchar";
-  hear.addEventListener("click", () => window.puenteVoz.explicar(item));
-  actions.append(prev, next, hear, close);
+  actions.append(prev, next, close);
 
   card.append(kicker, title, body, tech, say, actions);
-  window.puenteVoz.explicar(item);
   document.getElementById("app").classList.add("has-card");
   document.querySelectorAll(".equipo").forEach((button) => {
     button.classList.toggle("active", button.dataset.id === item.id);
@@ -484,7 +478,6 @@ function select(id) {
 }
 
 function closeCard() {
-  window.puenteVoz.callar();
   state.activeId = null;
   document.getElementById("card").hidden = true;
   document.getElementById("app").classList.remove("has-card");
@@ -628,9 +621,31 @@ function bindUI() {
   });
 }
 
+function enhancePanoramaTexture() {
+  const scene = document.getElementById("scene");
+  const sky = document.getElementById("sky");
+  const mesh = sky && sky.getObject3D("mesh");
+  const map = mesh && mesh.material && mesh.material.map;
+  if (!map || !scene) return;
+  const renderer = scene.renderer;
+  if (renderer) {
+    const rect = scene.getBoundingClientRect();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    if (rect.width && rect.height) renderer.setSize(rect.width, rect.height, false);
+    map.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
+  } else {
+    map.anisotropy = 8;
+  }
+  map.generateMipmaps = true;
+  map.minFilter = AFRAME.THREE.LinearMipmapLinearFilter;
+  map.magFilter = AFRAME.THREE.LinearFilter;
+  map.needsUpdate = true;
+}
+
 let ready = false;
 
 function showReady() {
+  enhancePanoramaTexture();
   if (ready) return;
   ready = true;
   window.__tourReady = true;
@@ -659,6 +674,7 @@ AFRAME.registerComponent("tour-binder", {
     sky.addEventListener("materialtextureerror", fail);
     this.el.addEventListener("loaded", () => {
       applyCameraFov();
+      enhancePanoramaTexture();
       bindLook();
       setTimeout(() => {
         if (!document.getElementById("loader").hidden && document.getElementById("sky").getObject3D("mesh")) {

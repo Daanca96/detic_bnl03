@@ -1,9 +1,6 @@
 (function () {
   const CLAVE = "puente-acceso";
   const PASS = "Armada2026*";
-  const MUJERES = [/helena/i, /sabina/i, /paulina/i, /m[oó]nica/i, /elvira/i, /laura/i, /sof[ií]a/i, /camila/i, /luc[ií]a/i, /isabel/i, /carmen/i, /female/i, /mujer/i];
-  const HOMBRES = [/pablo/i, /jorge/i, /ra[uú]l/i, /diego/i, /[aá]lvaro/i, /enrique/i, /carlos/i, /\bmale\b/i];
-
   function abierto() {
     try {
       return sessionStorage.getItem(CLAVE) === "1";
@@ -37,54 +34,6 @@
   document.head.appendChild(estilo);
 
   if (!abierto()) document.documentElement.classList.add("puente-locked");
-
-  function elegirVoz(lista) {
-    const espanol = lista.filter((voz) => /^es([-_]|$)/i.test(voz.lang));
-    for (let i = 0; i < MUJERES.length; i += 1) {
-      const hallada = espanol.find((voz) => MUJERES[i].test(voz.name));
-      if (hallada) return hallada;
-    }
-    return espanol.find((voz) => !HOMBRES.some((patron) => patron.test(voz.name))) || espanol[0] || null;
-  }
-
-  function vocesDisponibles() {
-    return new Promise((resolve) => {
-      const actuales = window.speechSynthesis ? speechSynthesis.getVoices() : [];
-      if (actuales.length || !window.speechSynthesis) {
-        resolve(actuales);
-        return;
-      }
-      speechSynthesis.addEventListener("voiceschanged", () => resolve(speechSynthesis.getVoices()), { once: true });
-      setTimeout(() => resolve(speechSynthesis.getVoices()), 700);
-    });
-  }
-
-  window.puenteVoz = {
-    decir(texto) {
-      if (!window.speechSynthesis || !texto) return;
-      vocesDisponibles().then((lista) => {
-        speechSynthesis.cancel();
-        const frase = new SpeechSynthesisUtterance(texto);
-        const voz = elegirVoz(lista);
-        frase.lang = voz ? voz.lang : "es-ES";
-        if (voz) frase.voice = voz;
-        frase.rate = 0.96;
-        frase.pitch = 1.05;
-        speechSynthesis.speak(frase);
-      });
-    },
-    explicar(item) {
-      if (!item) return;
-      const tech = (window.PUENTE_TECH || {})[item.id] || [];
-      const detalle = tech.length
-        ? " Datos técnicos. " + tech.map(([term, definition]) => term + ": " + definition).join(" ")
-        : "";
-      this.decir(item.title + ". " + item.body + detalle + " " + item.say);
-    },
-    callar() {
-      if (window.speechSynthesis) speechSynthesis.cancel();
-    }
-  };
 
   function montar() {
     if (abierto()) return;
